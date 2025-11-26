@@ -1,0 +1,1293 @@
+1、四种算法模型训练：
+import pandas as pd
+import jieba
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.model_selection import train_test_split,KFold 
+from sklearn.naive_bayes import BernoulliNB
+from sklearn.svm import SVC
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, roc_curve, auc, cohen_kappa_score
+import seaborn as sns
+import matplotlib.pyplot as plt
+# 设置显示所有列
+pd.set_option('display.max_columns', None)
+# 读取文件
+res = pd.read_excel('all_comments.xlsx')
+# 设置 Matplotlib 使用的字体
+plt.rcParams['font.sans-serif'] = ['Microsoft YaHei']  
+plt.rcParams['axes.unicode_minus'] = False  # 解决负号显示问题
+
+def feel(x):
+    if x["评分"] <= 3:
+        return "Negative"
+    else:
+        return "Positive"
+
+
+res["feeling"] = res.apply(feel, axis=1)
+res["评论"] = res["评论"].str.replace('[0-9a-zA-Z]', '', regex=True)
+res.dropna(inplace=True)
+# 检查数据分布
+print(res['feeling'].value_counts())
+# 检查重复数据
+duplicate_count = res['评论'].duplicated().sum()
+print(f"重复评论数量: {duplicate_count}")
+if duplicate_count > 0:
+    res = res.drop_duplicates(subset=['评论'])
+    print("已去除重复评论")
+
+with open('哈工大停用词表.txt', encoding='utf-8') as words:
+    stop_words = [i.strip() for i in words.readlines()]
+
+
+def cut_word(sentence):
+    words = [i for i in jieba.lcut(sentence) if i not in stop_words]
+    result = ' '.join(words)
+    return result
+
+
+res.dropna(inplace=True)
+words = res["评论"].apply(cut_word)
+# 使用TF - IDF进行特征提取
+vectorizer = TfidfVectorizer(min_df=0.01)
+X = vectorizer.fit_transform(words).toarray()
+y = res.feeling
+# 划分训练集和测试集
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=1)
+
+# 定义模型列表和模型名称列表
+models = [
+    BernoulliNB(),
+    SVC(probability=True),
+    DecisionTreeClassifier(),
+    RandomForestClassifier()
+]
+model_names = ['伯努利朴素贝叶斯', '支持向量机', '决策树', '随机森林']
+
+# 创建一个2x4的子图布局
+fig, axes = plt.subplots(2, 4, figsize=(16, 8))
+
+for i, (model, name) in enumerate(zip(models, model_names)):
+    # 模型训练和预测
+    model.fit(X_train, y_train)
+    y_pred = model.predict(X_test)
+
+    # 计算混淆矩阵
+    cm = confusion_matrix(y_test, y_pred)
+    # 绘制混淆矩阵
+    sns.heatmap(cm, annot=True, cmap='GnBu', fmt='d', ax=axes[0, i])
+    axes[0, i].set_xlabel('真实标签')
+    axes[0, i].set_ylabel('预测标签')
+    axes[0, i].set_title(f'{name} 混淆矩阵')
+
+    # 计算Kappa系数、召回率、精确率和F1分数
+    kappa = cohen_kappa_score(y_test, y_pred)
+    report = classification_report(y_test, y_pred, output_dict=True)
+    recall = report['weighted avg']['recall']
+    precision = report['weighted avg']['precision']
+    f1 = report['weighted avg']['f1-score']
+
+    print(f"{name}模型的Kappa系数为: {kappa:.2f}")
+    print(f"{name}模型的召回率为: {recall:.2f}")
+    print(f"{name}模型的精确率为: {precision:.2f}")
+    print(f"{name}模型的F1分数为: {f1:.2f}")
+
+    # 计算ROC曲线相关数据
+    y_score = model.predict_proba(X_test)[:, 1]
+    y_true = y_test.map({'Negative': 0, 'Positive': 1})
+    fpr, tpr, thresholds = roc_curve(y_true, y_score)
+    roc_auc = auc(fpr, tpr)
+
+    # 绘制ROC曲线
+    axes[1, i].plot(fpr, tpr, label=f'AUC = {roc_auc:.2f}')
+    axes[1, i].fill_between(fpr, tpr, alpha=0.3, color='b')
+    axes[1, i].plot([0, 1], [0, 1], 'r--')
+    axes[1, i].set_xlabel('假正例率')
+    axes[1, i].set_ylabel('真正例率')
+    axes[1, i].set_title(f'{name} ROC曲线')
+    axes[1, i].legend()
+
+# 调整子图布局
+plt.tight_layout()
+plt.show()
+print(f"{name} 模型的预测结果：")
+print(y_pred)
+  
+
+# 打印数据的前几行和后几行，检查数据完整性和格式
+print(res.head())
+print(res.tail())
+
+
+def feel(x):
+    if x["评分"] <= 3:
+        return "Negative"
+    else:
+        return "Positive"
+
+
+res["feeling"] = res.apply(feel, axis=1)
+res["评论"] = res["评论"].str.replace('[0-9a-zA-Z]', '', regex=True)
+res.dropna(inplace=True)
+# 检查数据分布
+print(res['feeling'].value_counts())
+# 检查重复数据
+duplicate_count = res['评论'].duplicated().sum()
+print(f"重复评论数量: {duplicate_count}")
+if duplicate_count > 0:
+    res = res.drop_duplicates(subset=['评论'])
+    print("已去除重复评论")
+
+with open('哈工大停用词表.txt', encoding='utf-8') as words:
+    stop_words = [i.strip() for i in words.readlines()]
+
+
+def cut_word(sentence):
+    words = [i for i in jieba.lcut(sentence) if i not in stop_words]
+    result = ' '.join(words)
+    return result
+
+
+res.dropna(inplace=True)
+words = res["评论"].apply(cut_word)
+# 使用 TF - IDF 进行特征提取
+vectorizer = TfidfVectorizer(min_df=0.01)
+X = vectorizer.fit_transform(words).toarray()
+y = y.values
+# 划分训练集和测试集
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=1)
+
+# 定义模型
+models = {
+    "RandomForest": RandomForestClassifier(),
+    "SVM": SVC(probability=True),
+    "BernoulliNB": BernoulliNB()
+}
+
+# 设置十次交叉验证
+n_splits = 10
+kf = KFold(n_splits=n_splits, shuffle=True, random_state=42)
+
+# 存储每个模型组合的交叉验证准确率
+cv_scores = {}
+
+# 计算随机森林与支持向量机交叉验证准确率
+rf_svm_scores = []
+for train_index, test_index in kf.split(X_train):
+    X_train_fold, X_test_fold = X_train[train_index], X_train[test_index]
+    y_train_fold, y_test_fold = y_train[train_index], y_train[test_index]
+
+    models["RandomForest"].fit(X_train_fold, y_train_fold)
+    rf_pred = models["RandomForest"].predict(X_test_fold)
+
+    models["SVM"].fit(X_train_fold, y_train_fold)
+    svm_pred = models["SVM"].predict(X_test_fold)
+
+    combined_pred = []
+    for i in range(len(rf_pred)):
+        if rf_pred[i] == svm_pred[i]:
+            combined_pred.append(rf_pred[i])
+        else:
+            # 这里简单选择随机森林的预测结果，也可以根据其他策略
+            combined_pred.append(rf_pred[i])
+
+    accuracy = accuracy_score(y_test_fold, combined_pred)
+    rf_svm_scores.append(accuracy)
+
+cv_scores["RandomForest_SVM"] = rf_svm_scores
+
+# 计算随机森林与朴素贝叶斯交叉验证准确率
+rf_nb_scores = []
+for train_index, test_index in kf.split(X_train):
+    X_train_fold, X_test_fold = X_train[train_index], X_train[test_index]
+    y_train_fold, y_test_fold = y_train[train_index], y_train[test_index]
+
+    models["RandomForest"].fit(X_train_fold, y_train_fold)
+    rf_pred = models["RandomForest"].predict(X_test_fold)
+
+    models["BernoulliNB"].fit(X_train_fold, y_train_fold)
+    nb_pred = models["BernoulliNB"].predict(X_test_fold)
+
+    combined_pred = []
+    for i in range(len(rf_pred)):
+        if rf_pred[i] == nb_pred[i]:
+            combined_pred.append(rf_pred[i])
+        else:
+            combined_pred.append(rf_pred[i])
+
+    accuracy = accuracy_score(y_test_fold, combined_pred)
+    rf_nb_scores.append(accuracy)
+
+cv_scores["RandomForest_BernoulliNB"] = rf_nb_scores
+
+# 绘制交叉验证准确率图
+plt.figure(figsize=(10, 6))
+for model_name, scores in cv_scores.items():
+    plt.plot(range(1, n_splits + 1), scores, label=model_name)
+
+plt.xlabel('Fold')
+plt.xticks(rotation=0)
+plt.ylabel('Accuracy')
+plt.title('10 - Fold Cross - Validation Accuracy for Model Combinations')
+plt.legend()
+plt.show()
+   
+2、文本情感分析：
+import pandas as pd
+from snownlp import SnowNLP
+from snownlp import SnowNLP
+comments_df = pd.read_excel("all_comments.xlsx") 
+# 确保处理 NaN 值和非字符串的情况  
+comments_df['评论'] = comments_df['评论'].fillna('')  # 用空字符串替换 NaN  
+comments_df['评论'] = comments_df['评论'].astype(str)  # 确保所有值都是字符串  
+
+def predict_sentiment(text):  
+    if not text:  # 检查文本是否为空  
+        return None 
+    s = SnowNLP(text)  
+    return s.sentiments   
+
+comments_df['sentiment_score'] = comments_df['评论'].apply(predict_sentiment)  
+
+def judge(x):  
+    sentiment_score = x["sentiment_score"]  
+    if sentiment_score > 0.5:  
+        return '情感正面'  
+    elif sentiment_score < 0.5:  
+        return '情感负面'  
+   
+
+comments_df["情感"] = comments_df.apply(judge, axis=1)  
+
+# 打印 DataFrame，查看结果  
+print(comments_df)  
+comments_df.to_excel('文本情感分析结果.xlsx', index=False, engine='openpyxl')
+
+3、网络语义共现
+import pandas as pd 
+import numpy as np
+import networkx as nx
+import matplotlib.pyplot as plt
+from tkinter import _flatten
+df = pd.read_excel('第一版分词后.xlsx')
+content = df['分词']
+cut_word_list = list(map(lambda x: ''.join(str(x)), content.tolist()))
+content_str = ' '.join(cut_word_list).split()
+word_fre = pd.Series(_flatten(content_str)).value_counts()  # 统计词频
+word_fre[:50]
+keywords = word_fre[:50].index
+keywords
+matrix = np.zeros((len(keywords)+1)*(len(keywords)+1)).reshape(len(keywords)+1, len(keywords)+1).astype(str)
+matrix[0][0] = np.NaN
+matrix[1:, 0] = matrix[0, 1:] = keywords
+matrix
+#计算关键词之间的共现次数，共现规则为关键词之间的位置距离不超过1。
+cont_list = [cont.split() for cont in cut_word_list]
+for i, w1 in enumerate(word_fre[:50].index):
+    for j, w2 in enumerate(word_fre[:50].index):
+        count = 0
+        for cont in cont_list:
+            if w1 in cont and w2 in cont:
+                if abs(cont.index(w1)-cont.index(w2)) == 0 or abs(cont.index(w1)-cont.index(w2)) == 1:
+                    count += 1
+        matrix[i+1][j+1] = count
+#读取关键词共现矩阵文件
+kwdata = pd.DataFrame(data=matrix)
+kwdata.to_csv('关键词共现矩阵.csv', index=False, header=None, encoding='utf-8-sig')
+df = pd.read_csv('关键词共现矩阵.csv')
+df.index = df.iloc[:, 0].tolist()
+df_ = df.iloc[:20, 1:21]
+df_.astype(int)
+plt.rcParams['font.sans-serif'] = ['SimHei'] # 用来正常显示中文标签
+plt.rcParams['axes.unicode_minus'] = False # 用来正常显示负号
+plt.figure(figsize=(10, 10))
+np.fill_diagonal(df_.values, 0)
+graph1 = nx.from_pandas_adjacency(df_)
+nx.draw(graph1, with_labels=True, node_color='yellow', font_size=25, edge_color='blue')
+plt.savefig('共现网络图.jpg')
+
+4、情感分析
+"""
+导入需要用到的模块
+"""
+# 分词
+import jieba
+# 词性识别
+import jieba.posseg as pseg
+# 数据处理
+import pandas as pd
+# 数学计算
+import numpy as np
+# 系统模块
+import os
+# 画图
+from matplotlib import pyplot as plt
+# 便捷画图
+import seaborn as sns
+# 词云图
+from wordcloud import WordCloud
+# 正则
+import re
+# 为了在图片上可以使用中文
+from pylab import *
+
+# 设置字体
+sns.set(font_scale=1.2)
+# 设置线条
+sns.set(rc={"lines.linewidth":1})
+# 设置风格
+sns.set_style('whitegrid') # 设置白色背景
+# 设置中文
+plt.rcParams['font.sans-serif'] = ['SimHei']  # 指定默认字体为宋体
+plt.rcParams['axes.unicode_minus'] = False  # 用来正常显示负号
+df = pd.read_excel('all_comments.xlsx')
+# 观察值的情况
+print(df['景点'].unique())
+print(df['评分'].unique())
+# 查看评论打分的具体分布 把4、5变为1，3为中性变为2，2、1变为0为消极
+df['评分'] = df['评分'].map(lambda x: 1 if x in [5, 4] else (2 if x == 3 else 0))  
+
+# 获取好评和差评的数据  
+positive_reviews = df[df['评分'] == 1]  
+negative_reviews = df[df['评分'] == 0]  
+nue_
+
+# 进行随机下采样，以使数量相同  
+if len(positive_reviews) > len(negative_reviews):  
+    positive_reviews = positive_reviews.sample(len(negative_reviews), random_state=42)  
+
+# 合并数据  
+balanced_df = pd.concat([positive_reviews, negative_reviews])  
+
+# 绘图  
+plt.figure(figsize=(20, 6))  
+sns.histplot(  
+    data=balanced_df,  
+    x='景点',  
+    hue="评分",  
+    multiple="dodge",  
+    shrink=0.8  
+)  
+plt.xticks(rotation=45)  
+plt.show()  
+# 观察每个景点评分的数量分布
+# 获取景点
+df['景点']=df['景点'].apply(str)
+plt.figure(figsize=(20,6))
+sns.histplot(
+    data=df,
+    x='景点',
+    hue="评分",
+    multiple="dodge", # 绘制多个直方图，通过错开放式进行显示
+    shrink=0.8
+)
+# x轴进行标签旋转45度
+plt.xticks(rotation=45)
+plt.show()
+df['时间'] = df['时间'].map(lambda x: x.split("-")[0])  
+
+# 统计每年的评论数量  
+df_time = df['时间'].reset_index()  
+df_time.columns = ['Count', '时间']  
+df_time = df_time.groupby('时间').agg('count').reset_index()  
+df_time.sort_values(by='时间', inplace=True, ascending=True)  
+
+# 绘制折线图  
+plt.figure(figsize=(8, 6))  
+lineplot = sns.lineplot(data=df_time, x='时间', y='Count')  
+
+# 添加数字标注  
+for line in lineplot.lines:  
+    for point in line.get_xydata():  
+        plt.text(point[0], point[1], int(point[1]), fontsize=10, ha='center', va='bottom')  
+
+plt.ylabel("数量")  
+plt.title("每年评论数量分布")  
+plt.show()  
+length = pd.DataFrame(columns=['length'])  
+
+# 计算评论长度，处理 NaN 值  
+for index, row in df.iterrows():  
+    comment = row['评论']  
+    # 只处理非空字符串，若为空，则长度设为0  
+    if isinstance(comment, str):  
+        length.loc[index] = len(comment)  
+    else:  
+        length.loc[index] = 0  
+
+# 绘图  
+plt.figure(figsize=(8, 6))  
+sns.scatterplot(  
+    data=length,  
+    x=range(length.shape[0]),  
+    y=np.sort(length['length'])  
+)  
+plt.xlabel('index')  
+plt.ylabel('length')  
+plt.title('评论长度')  
+plt.show()  
+# 观察评论长度大小分布情况
+plt.figure(figsize=(8,6))
+sns.histplot(
+    data=length,
+    x='length',
+    bins=70
+)
+plt.show()
+# 处理评论中过长的结果内容
+# 大于300:可能是随便复制粘贴的
+print(len(df[df['评论'].str.len()>300]))
+print(len(df[df['评论'].str.len()==0]))
+# 删掉
+df.drop(df[df['评论'].str.len()>300].index,inplace=True)
+df.drop(df[df['评论'].str.len()==0].index,inplace=True)
+
+print(len(df[df['评论'].str.len()>300]))
+print(len(df[df['评论'].str.len()==0]))
+# 去掉重复值
+df=df.drop_duplicates(subset='评论',keep='first')
+print(df)
+# 删除标点符号或英文字母过多得评论
+# 标点符号，英文字母过多的评论
+# 标点符号比文字多，那么需要删掉
+# 英文字母比中文多，那么需要删掉
+count = []  # 记录需要删除的索引  
+for index, row in df.iterrows():  
+    # 确保评论不是 NaN 并是字符串  
+    comment = row['评论']  
+    if isinstance(comment, str):  
+        chinese = 0  # 中文数量  
+        other = 0    # 其他字符的数量  
+        # 评论内容的每一个字符  
+        for char in comment:  
+            if '\u4e00' <= char <= '\u9fa5':  # 判断中文汉字的范围  
+                chinese += 1  
+            elif char.isalpha():  # 判断是否为英文字母  
+                other += 1  
+            else:  # 其他情况，比如标点符号和数字  
+                other += 1  
+
+        # 判断条件：标点符号比文字多，英文字母比中文多  
+        # 这里我们假设 “other” 变量包括了所有非中文字符  
+        if chinese < other:   
+            count.append(index)  
+    else:  
+        count.append(index)  # 对于 NaN 或非字符串类型的评论，直接添加到删除列表  
+
+# 根据索引进行删除内容  
+df.drop(count, inplace=True)  # 直接传递列表到 drop 方法  
+
+print(df)  
+# - 进行jieba分词
+# 根据每行的评论内容，调用分词函数，进行转换
+def fenci(text):
+    # 保留中文
+    # 保留英文字母
+    # 数字
+    # 星号
+    cut_word=[i for i in list(jieba.cut(text)) if '\u4e00'<=i<='\u9fa5' or '\u0030'<=i<'\u0039']
+    content=' '.join(cut_word)
+    return content
+
+# 添加一列数据
+df['分词后']=''
+# 提取每行评论内容
+for index in range(len(df)):
+    df['分词后'].iloc[index]=fenci(df['评论'].iloc[index])
+
+df
+# 根据停用词，处理分词后得结果
+negation=pd.read_csv('否定词.txt',encoding='utf-8',header=None)
+negation_list=negation[0].tolist() # 提取0列的数据，并转换为列表
+
+# 读取停用词
+stopwords=[i.strip() for i in open('哈工大停用词表.txt','r',encoding='utf-8').readlines()]
+
+# 合并
+stopwords=[i for i in stopwords if i not in negation_list]
+
+# 根据停用词处理分词结果
+for index,row in df.iterrows():
+    list_=row['分词后'].split(" ") # 分词列表结果，通过split进行处理返回
+    str_=''
+    for i in list_:
+        if i not in stopwords: # 如果分词后的数据内容，不在停用词列表中
+            str_+=i+' '
+    df.loc[index,'分词后']=str_
+
+print(df)
+# jieba.posseg
+def identify_property(text):
+    cut_word=[ (x.word,x.flag) for x in pseg.cut(text)]
+    return cut_word
+
+# 设置词性列
+df['词性']=''
+
+for index in range(len(df)):
+    df['词性'].iloc[index]=identify_property(df['评论'].iloc[index])
+df
+
+# 根据停用词处理词性结果
+for index,row in df.iterrows():
+    list_=[]
+    for i in row['词性']:
+        if i[0] not in stopwords:
+            list_.append(i)
+    df.at[index,'词性']=list_
+df
+利用机器学习和文本挖掘技术完成情感分析模型搭建
+# 1. 逻辑回归
+# 2.多项式贝叶斯
+# 3. 随机森林
+# 将文字转换为数字 CountVectorizer : 每个单词在文档中出现的次数，作用是将文本文档转换为计数的稀疏矩阵。
+# TfidfTransformer 计算词频
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.feature_extraction.text import TfidfTransformer
+
+
+def tf_idf_matrix(words):
+    counter=CountVectorizer(max_df=0.9,min_df=0.001)
+    counts=counter.fit_transform(words) # 将内容转换为计数的稀疏矩阵
+    tfidfer=TfidfTransformer()
+    tfidf=tfidfer.fit_transform(counts)
+    data=tfidf.toarray()
+    return data
+    
+
+# 划分数据，随机训练集和测试集
+from sklearn.model_selection import train_test_split
+# 从样本里面随机按照比例选取，训练数据和测试数据
+x=tf_idf_matrix(df['分词后'])
+# 数据集的占比
+#x_train ：划分的训练集数据
+# x_test：划分的测试集数据
+# y_train：划分的训练集标签
+#y_test：划分的测试集标签
+x_train,x_test,y_train,y_test=train_test_split(x,df['评分'],test_size=0.2,random_state=1)
+
+print("训练集数量：{},测试集数量{}".format(len(x_train),len(x_test)))
+# 利用情感极性判断与程度 计算来判断情感倾向
+# 主要思路：
+
+# - 对文档分词，找出文档中得情感词、否定词以及程度副词
+# - 然后判断每个情感词之前是否有否定词及程度副词，将他之前得否定词和程度副词划分为一个组
+# - 如果有否定词将情感词得情感权重值乘以-1，如果有程度副词就乘以程度副词得程度值
+# - 最后所有组得得分加起来，大于0得归于正向，小于0得归于负向，得分得绝对值大小反映了积极或消极得程度
+"""
+读取否定词文件和程度副词文件
+读取BosonNLP_sentiment_score 情感得分
+"""
+
+negation=pd.read_csv('否定词.txt',header=None,encoding='utf-8')
+adv=pd.read_csv('程度副词X.txt',header=None,encoding='utf-8')
+emotion=pd.read_csv('BosonNLP_sentiment_score.txt',header=None,sep=' ',encoding='utf-8')
+
+"""
+分别变成List和dict
+"""
+negation_list=negation[0].tolist()
+adv1=adv[0].tolist()
+adv2=adv[1].tolist()
+
+adv_dict=dict(zip(adv1,adv2))
+
+emotion1=emotion[0].tolist()
+emotion2=emotion[1].tolist()
+
+emotion_dict=dict(zip(emotion1,emotion2))
+# 计算情感分值
+def score_sentiment(negation_list,adv_dict,emotion_dict,words):
+    # 提取每一个词汇
+    word_list=words.split(' ')
+    # 最终得分
+    score=0
+    # 初始分数
+    W=1
+    flag=False
+    for i in range(len(word_list)):
+        if flag==True:
+            W=1
+        if word_list[i] in negation_list: # 判断如果某个词在否定词内
+            flag=False
+            W=-1*W
+        elif word_list[i] in adv_dict: # 程度副词
+            W=W*adv_dict.get(word_list[i])
+        elif word_list[i] in emotion_dict: # 情感词汇
+            flag=True
+            score+=W*emotion_dict.get(word_list[i])
+    return score
+# 定义情感词典预测
+df['情感词典预测']=''
+for i in range(len(df)):
+    res=score_sentiment(negation_list,adv_dict,emotion_dict,df['分词后'].iloc[i])
+    if res > 0:  
+        df['情感词典预测'].iloc[i] = 1  # 正面情感  
+    else:  
+        df['情感词典预测'].iloc[i] = 0  # 负面情感  
+
+df
+# 利用词频和TF-IDF挖掘出正负文本中得关键点情况
+# 利用tf-idf将文本转换为有权重的特征值
+# 可以将文本转换为数值特征
+from sklearn.feature_extraction.text import TfidfVectorizer
+
+pos=df[df['评分']==1]
+neu=df[df['评分']==2]
+neg=df[df['评分']==0]
+
+# 创建对象
+tv_pos_transfer=TfidfVectorizer()
+tv_pos_data=tv_pos_transfer.fit_transform(list(pos['分词后']))
+
+tv_neg_transfer=TfidfVectorizer()
+tv_neg_data=tv_neg_transfer.fit_transform(list(neg['分词后']))
+
+# 查看每个特征的情况
+sorted_pos=sorted(tv_pos_transfer.vocabulary_.items(),key=lambda x:x[1])
+sorted_pos=[i[0] for i in sorted_pos]
+
+df_post=pd.DataFrame(tv_pos_data.toarray(),columns=sorted_pos)
+
+# 根据权重排名，取出权重比较大的特征
+pos_res=df_post.mean().sort_values(ascending=False)
+print(pos_res[:50])
+
+# 绘制词云图
+plt.figure(figsize=(20,10))
+wordcloud=WordCloud(
+    font_path='msyh.ttf',
+    background_color='white',
+    width=2000,
+    height=1000,
+    max_words=300,
+    max_font_size=200
+).generate_from_frequencies(pos_res) # 根据频率生成
+plt.imshow(wordcloud)
+plt.axis('off')
+plt.show()
+# 计算出现的次数函数
+# 主要是词语之间的关联性和上下文信息
+def document(words):
+    edged_dict={}
+    for w in words:
+        ws=w.split(" ")
+        for i in range(len(ws)):
+            now_w=ws[i]
+            # 取出其他词
+            ws_s=ws[i:]
+            for w_s in ws_s: # 其他词循环处理
+                a,b=now_w,w_s
+                # 如果有相同词
+                if a==b:
+                    continue
+                # 转化下两个不同词的顺序
+                if a>b:
+                    a,b=b,a
+                key=a+','+b
+                # 统计词频
+                if key not in edged_dict:
+                    edged_dict[key]=1
+                else:
+                    edged_dict[key]+=1
+    # 转化为dataframe
+    df=pd.DataFrame([edged_dict]).T.reset_index()
+    df.columns=['label','weight']   # souce来源   target目录
+    df['source']=df['label'].map(lambda x:x.split(',')[0])
+    df['target']=df['label'].map(lambda x:x.split(',')[1])
+    return df
+
+
+# 生成共现的矩阵
+pos_df=document(list(pos['分词后']))
+pos_df      
+# 不满意权重
+sorted_neg=sorted(tv_neg_transfer.vocabulary_.items(),key=lambda x:x[1])
+sorted_neg=[i[0] for i in sorted_neg]
+df_neg=pd.DataFrame(tv_neg_data.toarray(),columns=sorted_neg)
+neg_res=df_neg.mean().sort_values(ascending=False)
+neg_res[:50]
+# 绘制词云图
+# 绘制不满意情况
+plt.figure(figsize=(20,10))
+wordcloud=WordCloud(
+    font_path='msyh.ttf',
+    background_color='white',
+    width=2000,
+    height=1000,
+    max_words=300,
+    max_font_size=200
+).generate_from_frequencies(neg_res) # 根据频率生成
+plt.imshow(wordcloud)
+plt.axis('off')
+plt.show()
+# 积极评论主题分析，下面根据结果来展现
+from sklearn.decomposition import TruncatedSVD
+
+tsvd=TruncatedSVD(n_components=5,algorithm='randomized',n_iter=100,random_state=1)
+
+pos_topics=tsvd.fit_transform(tv_pos_data)
+
+# 提取主题
+terms=tv_neg_transfer.get_feature_names_out()
+
+for i in range(3):
+    # 取出当前主题词的权重
+    weight=tsvd.components_[i]
+    # 转化为字典
+    dz=dict(zip(terms,weight))
+    # 排序
+    dz_s=sorted(dz.items(),key=lambda x:x[1],reverse=True)[:10]
+    print('Topic'+str(i)+':'+' '.join(d[0] for d in dz_s))
+
+# 查看分组情况
+from collections import Counter
+# 取出每一列的最大数对应的主题
+res_pos=np.argmax(pos_topics,axis=1)
+arr=Counter(res_pos)
+arr2=dict(arr)
+arr2
+# 绘制饼图
+plt.figure(figsize=(12,8))
+lables=['主题一','主题二','主题三','主题四','主题五']
+sizes=[4003,499,267,167,41]
+plt.pie(
+    sizes,
+    labels=lables,
+    autopct='%1.1f%%',
+    shadow=False
+)
+plt.title('积极主题分布')
+plt.show()
+
+5、可视化
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
+from snownlp import SnowNLP 
+from wordcloud import WordCloud
+import jieba.analyse
+import pyecharts
+from pyecharts import options as opts
+from pyecharts.charts import Funnel
+from snownlp import SnowNLP
+import nltk
+from nltk.sentiment.vader import SentimentIntensityAnalyzer
+import sys
+df = pd.read_excel('all_comments.xlsx')
+print(df.head(3))
+#查看数据类型
+print(df.shape)
+##统计IP属地为空白的值
+print(df['IP属地'].isnull().value_counts())
+# 填充空白IP
+df['IP属地'] = df['IP属地'].fillna('未知')
+##再次统计IP属地为空白的值
+print(df['IP属地'].isnull().value_counts())
+# 设置 Matplotlib 使用的字体
+plt.rcParams['font.sans-serif'] = ['Microsoft YaHei']  
+plt.rcParams['axes.unicode_minus'] = False  # 解决负号显示问题
+##绘制IP属地前TOP10柱形图，未知属地不计入
+filtered_df = df[df['IP属地'] != '未知']
+counts = filtered_df['IP属地'].value_counts().nlargest(10).plot.bar(figsize=(20, 8))
+counts.bar_label(counts.containers[0], fontsize=10) ##标明数据
+# 设置纵坐标范围
+plt.title('IP属地前TOP10统计')
+plt.xlabel('省份')
+plt.xticks(rotation=0) 
+plt.ylabel('数量')
+plt.legend()
+plt.savefig('IP属地前TOP10统计.png', dpi=300)
+plt.show()
+plt.close()
+
+##时间序列图
+df['评论时间'] = pd.to_datetime(df['时间']) ##转换为日期格式
+df['评论日期'] = df['评论时间'].dt.date #提取日期
+df_cmt_date = df['评论日期'].value_counts() ##分组统计日期数量
+df_cmt_date = df_cmt_date.reset_index() ##重置索引
+df_cmt_date.columns = ('评论日期','评论数量')
+start_date = pd.Timestamp('2018-02-01') ##2016.01.01-2018.02的评论很少，从2018.02开始绘制
+df_cmt_date = df_cmt_date[df_cmt_date['评论日期'] >= pd.Timestamp(start_date.date())]
+df_cmt_date.plot(x='评论日期',y='评论数量',figsize=(20,6))
+plt.title('评论数量统计')
+plt.gca().xaxis.set_major_locator(mdates.MonthLocator(interval=6)) 
+plt.gca().xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m-%d'))
+plt.savefig('评论数量统计（2）.png',dpi=300)
+plt.show()
+plt.close()
+
+# 简单查看评分数据的统计特征
+print(df['评分'].describe())
+
+# 直接使用 df['评分'] 获取 Series 并转换为列表
+df_like = df['评分'].tolist()
+
+plt.figure(figsize=(10, 6))
+# 设置箱线图参数
+boxprops = dict(linestyle='-', linewidth=1.5, color='b')  # 箱体边框样式
+medianprops = dict(linestyle='-.', linewidth=1.5, color='r')  # 中位数线样式
+whiskerprops = dict(linestyle='--', linewidth=1.5, color='gray')  # 须的样式
+flierprops = dict(marker='o', markerfacecolor='g', markersize=5, linestyle='none')  # 异常值样式
+
+plt.boxplot(df_like, 
+            labels=['评分分析'],
+            boxprops=boxprops,
+            medianprops=medianprops,
+            whiskerprops=whiskerprops,
+            flierprops=flierprops)
+
+plt.ylabel('评分')  # 修正纵坐标标签
+plt.title('评分分布')
+
+# 添加网格线
+plt.grid(axis='y', linestyle='--', alpha=0.7) 
+# 调整布局
+plt.tight_layout() 
+
+# 添加离散点的数据标签
+from collections import Counter
+score_counts = Counter(df_like)
+for score, count in score_counts.items():
+    if score != 5:
+        plt.text(1, score, f'{count}', ha='left', va='center', fontsize=15)
+
+plt.savefig('评分分布.png', dpi=300)
+plt.show()
+plt.close()
+
+df['月份'] = pd.to_datetime(df['时间']).dt.month
+
+# 按月份和景点名称分组统计人流量（假设以评论数量代表人流量）
+monthly_visitor = df.groupby(['月份', '景点'])['时间'].count().reset_index(
+    name='人流量')
+
+# 设置图片清晰度
+plt.rcParams['figure.dpi'] = 300
+
+# 设置中文字体
+plt.rcParams['font.sans-serif'] = ['Microsoft YaHei']
+
+# 调整饼图内文字和百分比文字的大小
+text_size = 5
+
+# 创建包含 12 个子图的画布，增大画布尺寸
+fig, axes = plt.subplots(3, 4, figsize=(20, 15))
+axes = axes.flatten()
+
+# 获取所有月份
+months = monthly_visitor['月份'].unique()
+
+for i, month in enumerate(months):
+    month_data = monthly_visitor[monthly_visitor['月份'] == month].copy()
+    total_visitors = month_data['人流量'].sum()
+    # 使用 .loc 避免警告
+    month_data.loc[:, '占比'] = month_data['人流量'] / total_visitors
+    # 筛选掉占比小于 1% 的数据
+    filtered_data = month_data[month_data['占比'] >= 0.01]
+    num_slices = len(filtered_data)
+    # 适当分离各个扇形
+    explode = [0.05] * num_slices
+    axes[i].pie(filtered_data['人流量'], labels=filtered_data['景点'],
+                autopct='%1.1f%%', textprops={'fontsize': text_size},
+                pctdistance=0.8, explode=explode)
+    axes[i].set_title(f'{month}月各景点人流量分布', fontsize=10)
+
+plt.tight_layout()
+plt.savefig('12个月人流量统计图.png')
+plt.show()
+
+# 统计每个景点的总评论数
+comment_count = df.groupby('景点')['评论'].count().reset_index(name='总评论数')
+
+# 按总评论数降序排列
+comment_count = comment_count.sort_values(by='总评论数', ascending=False)
+
+# 提取景点名称和总评论数
+labels = comment_count['景点'].tolist()
+values = comment_count['总评论数'].tolist()
+
+# 准备漏斗图的数据
+data = [[labels[i], values[i]] for i in range(len(labels))]
+
+# 创建漏斗图
+(
+    Funnel()
+   .add(
+        series_name="总评论数",
+        data_pair=data,
+        gap=3,  
+        tooltip_opts=opts.TooltipOpts(
+            trigger="item",
+            # 只显示景点名称和总评论数，不显示系列名称
+            formatter="{b}<br/>总评论数: {c}"
+           # formatter=lambda params: f"景点: {params.name} <br/>总评论数: {params.value}"
+        ),
+        label_opts=opts.LabelOpts(
+            is_show=False,
+            formatter="{b}: {c}"
+        ),
+        itemstyle_opts=opts.ItemStyleOpts(border_color="#fff", border_width=1),
+    )
+   .set_global_opts(
+        title_opts=opts.TitleOpts(title="各景点总评论数漏斗图", pos_left="center"),
+        toolbox_opts=opts.ToolboxOpts(
+            is_show=True,
+            pos_top="5%",
+            pos_right="5%",
+            orient="horizontal"
+        ),
+        xaxis_opts=opts.AxisOpts(is_show=False),  
+        yaxis_opts=opts.AxisOpts(is_show=False),  
+        #bg_color="#000000",  
+        legend_opts=opts.LegendOpts(
+            type_="scroll",
+            orient="vertical",
+            pos_left="left",
+            pos_top="center",
+            #data=labels
+        )
+    )
+    .render("comment_funnel_chart.html")
+)
+
+##分词、去停用词
+stop_list = pd.read_csv('哈工大停用词表.txt',index_col=False,quoting=3,sep='\t',names=['stopword'],encoding='utf-8')
+
+def txt_cut(juzi):    
+    lis=[w for w in jieba.lcut(juzi) if w not in stop_list.values]    
+    return (" ").join(lis)
+df=pd.read_excel('all_comments.xlsx')
+df['cutword']=df['评论'].astype('str').apply(txt_cut)
+df=df[['景点','用户','评分','评价','评论','cutword','时间','IP属地']]
+
+
+6、数据处理+模型
+
+import pandas as pd
+import numpy as np
+import re
+import seaborn as sns
+import matplotlib.pyplot as plt
+from wordcloud import WordCloud
+from pyecharts.charts import Map
+from pyecharts import options as opts
+from sklearn.model_selection import train_test_split
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
+from gensim import corpora, models
+import jieba
+from snownlp import SnowNLP
+import shap
+import xgboost as xgb
+import tensorflow as tf
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import Embedding, Conv1D, GlobalMaxPooling1D, Dense
+from tensorflow.keras.layers import Input, concatenate
+from tensorflow.keras.models import Model
+from sklearn.cluster import KMeans
+# 读取数据
+df = pd.read_excel('all_comments.xlsx')
+# 数据清洗
+# 处理缺失值
+df = df.dropna(subset=['评分', '评论'])
+# 去重处理
+df = df.drop_duplicates(subset=['用户', '时间', '评论'])
+# 异常值处理
+df = df[(df['评分'] >= 1) & (df['评分'] <= 5)]
+# 文本清洗
+def clean_text(text):
+    text = re.sub(r'[^\w\s]', '', text)  # 去除特殊符号
+    text = re.sub(r'http\S+', '', text)  # 去除网址
+    text = re.sub(r'\n', '', text)  # 去除换行符
+    return text
+df['评论'] = df['评论'].apply(clean_text)
+
+# 2. 特征工程
+# 时间维度
+df['时间'] = pd.to_datetime(df['时间'])
+df['年份'] = df['时间'].dt.year
+df['月份'] = df['时间'].dt.month
+df['季节'] = df['时间'].dt.quarter
+df['星期'] = df['时间'].dt.day_name()
+
+# 地域分析
+def get_province(IP属地):
+    if isinstance(IP属地, str):
+        return IP属地.split(' ')[0] if ' ' in IP属地 else IP属地
+    return np.nan
+
+
+df['省份'] = df['IP属地'].apply(get_province)
+df['是否省内游客'] = df['省份'] == '湖北'
+# 构建衍生特征
+comment_count = df.groupby('景点').size().reset_index(name='评论数量')
+avg_rating = df.groupby('景点')['评分'].mean().reset_index(name='平均评分')
+df = pd.merge(df, comment_count, on='景点', how='left')
+df = pd.merge(df, avg_rating, on='景点', how='left')
+df['评论长度'] = df['评论'].str.len()
+# 设置 Matplotlib 使用的字体
+plt.rcParams['font.sans-serif'] = ['Microsoft YaHei'] 
+plt.rcParams['axes.unicode_minus'] = False # 解决负号显示问题
+
+# 评分分布可视化
+plt.figure(figsize=(10, 6))
+sns.histplot(data=df, x='评分', bins=5, kde=True)
+plt.title('各景区评分分布直方图')
+plt.xlabel('评分')
+plt.ylabel('评论数量')
+plt.show()
+
+# 计算各景区评分标准差
+rating_std = df.groupby('景点')['评分'].std().reset_index(name='评分标准差')
+print(rating_std)
+# 2. 时空特征分析
+# 绘制评论时间趋势图（按月份）
+monthly_comments = df.groupby('月份').size().reset_index(name='评论数量')
+plt.figure(figsize=(10, 6))
+sns.lineplot(data=monthly_comments, x='月份', y='评论数量')
+plt.title('每月评论数量趋势图')
+plt.xlabel('月份')
+plt.ylabel('评论数量')
+plt.show()
+
+# 对比省内/外游客评分差异（t检验验证显著性）
+from scipy import stats
+t_test_result = stats.ttest_ind(df[df['是否省内游客']]['评分'], df[~df['是否省内游客']]['评分'])
+print("省内/外游客评分差异t检验结果：", t_test_result)
+
+
+# 3. 文本特征探索
+# 词云生成：分别制作正向（4-5分）和负向（1-3分）评论的词云
+positive_text = ' '.join(df[df.评分 >= 4]['评论'])
+negative_text = ' '.join(df[df.评分 <= 3]['评论'])
+
+positive_wordcloud = WordCloud(font_path='simhei.ttf').generate(positive_text)
+negative_wordcloud = WordCloud(font_path='simhei.ttf').generate(negative_text)
+
+plt.figure(figsize=(15, 7))
+plt.subplot(1, 2, 1)
+plt.imshow(positive_wordcloud, interpolation='bilinear')
+plt.axis('off')
+plt.title('正向评论词云')
+
+plt.subplot(1, 2, 2)
+plt.imshow(negative_wordcloud, interpolation='bilinear')
+plt.axis('off')
+plt.title('负向评论词云')
+
+plt.show()
+
+
+# 1. 情感分析
+# 读取停用词表
+with open('哈工大停用词表.txt', 'r', encoding='utf-8') as f:
+    stopwords = f.read().splitlines()
+# 读取正面评价词语和负面评价词语
+with open('正面评价词语（中文）.txt', 'r', encoding='utf-8') as f:
+    positive_words = f.read().splitlines()
+with open('负面评价词语（中文）.txt', 'r', encoding='utf-8') as f:
+    negative_words = f.read().splitlines()
+# 读取正面情感词语和负面情感词语
+with open('正面情感词语（中文）.txt', 'r', encoding='utf-8') as f:
+    positive_emotion_words = f.read().splitlines()
+with open('负面情感词语（中文）.txt', 'r', encoding='utf-8') as f:
+    negative_emotion_words = f.read().splitlines()
+# 深度文本分析（NLP技术应用）
+def sentiment_analysis(text):
+    # 使用SnowNLP进行情感分析，返回情感得分，得分越接近1表示越正向，越接近0表示越负向
+    s = SnowNLP(text)
+    return s.sentiments
+def clean_text(text):
+    # 去除文本中的停用词
+    words = text.split()
+    cleaned_words = [word for word in words if word not in stopwords]
+    return ' '.join(cleaned_words)
+def sentiment_intensity(text):
+    # 构建情感强度指标：正向情感词数量 - 负向情感词数量
+    text = clean_text(text)
+    pos_count = sum([text.count(word) for word in positive_words + positive_emotion_words])
+    neg_count = sum([text.count(word) for word in negative_words + negative_emotion_words])
+    return pos_count - neg_count
+# 确保评论列是字符串类型
+df['评论'] = df['评论'].astype(str)
+
+# 过滤掉空字符串
+df = df[df['评论'].str.strip() != '']
+
+df['情感得分'] = df['评论'].apply(sentiment_analysis)
+df['情感强度'] = df['评论'].apply(sentiment_intensity)
+
+
+# 计算情感强度比例
+total_strength = df['情感强度'].abs().sum()
+if total_strength != 0:
+    df['情感强度比例'] = df['情感强度'] / total_strength
+else:
+    df['情感强度比例'] = 0
+
+# 检查各列标准差是否为零
+columns_to_corr = []
+for col in ['评分', '情感得分', '情感强度']:
+    if df[col].std() != 0:
+        columns_to_corr.append(col)
+
+if columns_to_corr:
+    correlation = df[columns_to_corr].corr()
+    print(correlation)
+else:
+    print("所有列的标准差均为零，无法计算相关性。")
+    df['情感得分'] = df['评论'].apply(sentiment_analysis)
+df['情感强度'] = df['评论'].apply(sentiment_intensity)
+
+# 2. 主题建模
+# 采用LDA模型挖掘评论主题
+tokenized_docs = [list(jieba.cut(doc)) for doc in df['评论']]
+dictionary = corpora.Dictionary(tokenized_docs)
+corpus = [dictionary.doc2bow(doc) for doc in tokenized_docs]
+lda_model = models.LdaModel(corpus, num_topics=5, id2word=dictionary)
+
+for topic in lda_model.print_topics(num_words=5):
+    print(topic)
+
+
+# 3. 细粒度属性挖掘
+# 构建旅游领域词典（交通、服务、设施、门票等）
+travel_dict = {
+    '交通': ['交通', '公交', '高铁', '打车', '停车'],
+    '服务': ['服务', '工作人员', '导游', '态度'],
+    '设施': ['设施', '游乐设施', '表演', '餐厅'],
+    '门票': ['门票', '票价']
+}
+
+
+def extract_attribute_sentiment_pairs(text):
+    pairs = []
+    for attr, keywords in travel_dict.items():
+        for keyword in keywords:
+            if keyword in text:
+                sentiment = 'positive' if any(word in text for word in positive_words) else 'negative'
+                pairs.append((attr, sentiment))
+    return pairs
+
+
+df['属性-情感对'] = df['评论'].apply(extract_attribute_sentiment_pairs)
+机器学习建模
+
+
+import gc
+import scipy.sparse as sp
+from sklearn.preprocessing import LabelEncoder
+
+#数据清洗：删除包含空值的行
+df = df.dropna()
+
+# 结构化特征
+structured_features = df[['评分', '是否省内游客', '年份', '月份', '季节', '星期', '评论数量', '平均评分', '评论长度']]
+
+# 对结构化特征中的对象类型列进行编码
+for col in structured_features.columns:
+    if structured_features[col].dtype == 'object':
+        le = LabelEncoder()
+        structured_features.loc[:, col] = le.fit_transform(structured_features[col])
+
+# 检查变量是否已定义，如果已定义则删除并进行垃圾回收
+if 'vectorizer' in locals() and 'text_features' in locals():
+    del vectorizer, text_features
+    gc.collect()
+
+# 文本特征，设置最大特征数量
+vectorizer = TfidfVectorizer(max_features=10000)
+text_features = vectorizer.fit_transform(df['评论'])
+
+# 将文本特征转换为 DataFrame
+text_features_df = pd.DataFrame(text_features.toarray(), columns=vectorizer.get_feature_names_out())
+
+# 统计特征
+user_avg_rating = df.groupby('用户')['评分'].mean().to_dict()
+user_std_rating = df.groupby('用户')['评分'].std().to_dict()
+df.loc[:, '用户历史平均分'] = df['用户'].map(user_avg_rating)
+df.loc[:, '用户历史评分标准差'] = df['用户'].map(user_std_rating)
+statistical_features = df[['用户历史平均分', '用户历史评分标准差']]
+
+# 确保统计特征都是数值类型
+statistical_features = statistical_features.apply(pd.to_numeric, errors='coerce')
+statistical_features = statistical_features.dropna()
+
+# 合并所有特征
+X = pd.concat([structured_features.reset_index(drop=True), text_features_df.reset_index(drop=True), statistical_features.reset_index(drop=True)], axis=1)
+
+y = df['评分'] >= 4
+
+# 深度学习：TextCNN
+model = Sequential([
+    Embedding(input_dim=len(vectorizer.vocabulary_) + 1, output_dim=128, input_length=text_features.shape[1]),
+    Conv1D(128, 3, activation='relu'),
+    GlobalMaxPooling1D(),
+    Dense(1, activation='sigmoid')
+])
+model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
+model.fit(text_features.toarray(), y, epochs=3, batch_size=32)
+textcnn_y_pred = (model.predict(text_features.toarray()) > 0.5).astype(int)
+textcnn_accuracy = accuracy_score(y, textcnn_y_pred)
+textcnn_f1 = f1_score(y, textcnn_y_pred)
+textcnn_auc = roc_auc_score(y, textcnn_y_pred)
+print(f"TextCNN模型准确率: {textcnn_accuracy}")
+print(f"TextCNN模型F1-score: {textcnn_f1}")
+print(f"TextCNN模型AUC值: {textcnn_auc}")
+# 混合模型：结构化特征+文本嵌入的联合模型（简单示例，可进一步优化）
+structured_input = Input(shape=(structured_features.shape[1],))
+text_input = Input(shape=(text_features.shape[1],))
+
+x1 = Dense(64, activation='relu')(structured_input)
+x2 = Embedding(input_dim=len(vectorizer.vocabulary_) + 1, output_dim=128, input_length=text_features.shape[1])(text_input)
+x2 = Conv1D(128, 3, activation='relu')(x2)
+x2 = GlobalMaxPooling1D()(x2)
+
+x = concatenate([x1, x2])
+x = Dense(64, activation='relu')(x)
+output = Dense(1, activation='sigmoid')(x)
+
+hybrid_model = Model(inputs=[structured_input, text_input], outputs=output)
+hybrid_model.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
+hybrid_model.fit([structured_features, text_features.toarray()], y, epochs=3, batch_size=32)
+
+hybrid_y_pred = (hybrid_model.predict([structured_features, text_features.toarray()]) > 0.5).astype(int)
+hybrid_accuracy = accuracy_score(y, hybrid_y_pred)
+hybrid_f1 = f1_score(y, hybrid_y_pred)
+hybrid_auc = roc_auc_score(y, hybrid_y_pred)
+print(f"混合模型准确率: {hybrid_accuracy}")
+print(f"混合模型F1-score: {hybrid_f1}")
+print(f"混合模型AUC值: {hybrid_auc}")
+# 3. 可解释性分析
+# 使用SHAP值解释模型预测
+explainer = shap.TreeExplainer(xgb_model)
+shap_values = explainer.shap_values(X_test)
+shap.summary_plot(shap_values, X_test)
+ 研究洞见提炼
+# 1. 满意度驱动因素
+# 通过特征重要性排序确定关键因子（如卫生条件>门票价格>交通便利性）
+feature_importance = pd.Series(xgb_model.feature_importances_, index=X.columns).sort_values(ascending=False)
+print(feature_importance)
+# 2. 景区分类建议
+# 使用聚类分析将景区划分为：服务导向型、景观质量型、设施短板型等
+# 这里使用K-Means聚类简单示例，可根据实际情况调整
+kmeans = KMeans(n_clusters=3)
+kmeans.fit(X)
+df['聚类结果'] = kmeans.labels_
+cluster_summary = df.groupby('聚类结果').agg({'评分':'mean', '评论数量':'sum'}).reset_index()
+print(cluster_summary)
+# 3. 改进策略矩阵
+# 示例构建改进策略矩阵
+negative_words_freq = {
+    '景区管理': {'排队时间长': 0.32},
+    '服务态度': {'态度冷淡': 0.25}
+}
+improvement_matrix = pd.DataFrame(columns=['问题领域', '高频负面词', '影响程度', '改进优先级'])
+for area, words in negative_words_freq.items():
+    for word, impact in words.items():
+        priority = '高' if impact > 0.3 else '中' if impact > 0.2 else '低'
+        improvement_matrix = improvement_matrix.append({'问题领域': area, '高频负面词': word, '影响程度': impact, '改进优先级': priority}, ignore_index=True)
+print(improvement_matrix)

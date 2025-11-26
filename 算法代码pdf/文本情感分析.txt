@@ -1,0 +1,63 @@
+!pip install snownlp
+#方法1
+import pandas as pd
+from snownlp import SnowNLP
+from snownlp import SnowNLP
+comments_df = pd.read_excel("评论样本.xlsx") #替换为自己的数据
+
+def predict_sentiment(text):
+    s = SnowNLP(text)
+    return s.sentiments
+comments_df['sentiment_score'] = comments_df['content'].apply(predict_sentiment)
+
+def judge(x):
+    sentiment_score = x["sentiment_score"]
+    if sentiment_score > 0.5:
+        return '情感正面'
+    elif sentiment_score < 0.5:
+        return '情感负面'
+    else:
+        return '情感中性'
+comments_df["情感"] = comments_df.apply(judge,axis=1)
+comments_df
+
+
+##方法2（非必选，效果和上面方法一相似）
+!pip install nltk
+!pip install snownlp
+nltk.download('stopwords')
+import nltk
+from nltk.corpus import stopwords
+from nltk.stem import PorterStemmer
+import pandas as pd
+from snownlp import SnowNLP
+
+#comments_df = pd.DataFrame({"content":["good looking，but ugly！","so impressive","i will never watch it agaign"]})
+comments_df = pd.DataFrame({"content":["好漂亮","这部片的主角有点丑，但剧情很好看","下次不会看了"]})
+
+def preprocess_text(text):
+    text = text.lower()  # 转换为小写
+    s = SnowNLP(text)
+    words = s.words  # 分词
+    words = [w for w in words if w.isalpha()]  # 去除数字和标点
+    stop_words = set(stopwords.words('Chinese'))
+    words = [w for w in words if not w in stop_words]  # 去除停用词
+    stemmer = PorterStemmer()
+    words = [stemmer.stem(w) for w in words]  # 词形还原
+    return ' '.join(words)
+comments_df['cleaned_content'] = comments_df['content'].apply(preprocess_text)
+def predict_sentiment(text):
+    s = SnowNLP(text)
+    return s.sentiments
+comments_df['sentiment_score'] = comments_df['cleaned_content'].apply(predict_sentiment)
+comments_df
+def judge(x):
+    sentiment_score = x["sentiment_score"]
+    if sentiment_score > 0.5:
+        return '情感正面'
+    elif sentiment_score < 0.5:
+        return '情感负面'
+    else:
+        return '情感中性'
+comments_df["情感"] = comments_df.apply(judge,axis=1)
+comments_df
